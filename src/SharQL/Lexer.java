@@ -9,7 +9,8 @@ import java.util.Map;
  * Lexer reads SharQL source code and converts it into a list of tokens.
  */
 public class Lexer {
-
+    int line = 0;
+    int character = 0;
     /**
      * TextManager is responsible for keeping track of current position, current and next char.
      */
@@ -40,7 +41,15 @@ public class Lexer {
          * @return The current character.
          */
         public char getCharacter() {
-            return text.charAt(position++);
+            char currentCharacter = text.charAt(position++);
+
+            if(currentCharacter == '\n'){
+                line++;
+                character = 0;
+            }else{
+                character++;
+            }
+            return currentCharacter;
         }
 
         /**
@@ -100,6 +109,9 @@ public class Lexer {
      * @return A keyword token if the input is detected as a keyword.
      */
     private Token readWord(){
+        int startLine = line;
+        int startCharacter = character;
+
         StringBuilder word = new StringBuilder();
 
         while(!textManager.isAtEnd()){
@@ -107,18 +119,15 @@ public class Lexer {
 
             if(Character.isLetterOrDigit(currentCharacter)){
                 word.append(textManager.getCharacter());
-
-            }else{
-                break;
-            }
+            }else{break;}
         }
 
         String wordString = word.toString();
 
         if(keywords.containsKey(wordString)){
-            return new Token(keywords.get(wordString), 0, 0);
+            return new Token(keywords.get(wordString), startLine, startCharacter);
         }else{
-            return new Token(Token.TokenTypes.IDENTIFIER, 0, 0, wordString);
+            return new Token(Token.TokenTypes.IDENTIFIER, startLine, startCharacter, wordString);
         }
     }
 
@@ -141,8 +150,11 @@ public class Lexer {
                 textManager.getCharacter();
 
             }else if(currentCharacter == '\n'){
+                int startLine = line;
+                int startCharacter = character;
+
                 textManager.getCharacter();
-                tokens.add(new Token(Token.TokenTypes.NEWLINE, 0, 0));
+                tokens.add(new Token(Token.TokenTypes.NEWLINE, startLine, startCharacter));
             }
         }
         return tokens;
