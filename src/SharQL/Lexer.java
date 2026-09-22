@@ -76,6 +76,7 @@ public class Lexer {
     private TextManager textManager;
     private List<Token> tokens;
     private Map<String, Token.TokenTypes> keywords;
+    private int indentLevel = 0;
 
     /**
      * Creates a Lexer for the given SharQL source code.
@@ -121,14 +122,110 @@ public class Lexer {
                 word.append(textManager.getCharacter());
             }else{break;}
         }
-
         String wordString = word.toString();
-
+        System.out.println("readWord produced: [" + wordString + "]");
         if(keywords.containsKey(wordString)){
             return new Token(keywords.get(wordString), startLine, startCharacter);
         }else{
             return new Token(Token.TokenTypes.IDENTIFIER, startLine, startCharacter, wordString);
         }
+    }
+
+    private Token readString() throws SyntaxErrorException{
+        int startLine = line;
+        int startCharacter = character;
+        StringBuilder string = new StringBuilder();
+
+        textManager.getCharacter();
+        while(!textManager.isAtEnd()){
+            char currentCharacter = textManager.peekCharacter();
+
+            if(currentCharacter == '"'){
+                textManager.getCharacter();
+                return new Token(Token.TokenTypes.STRINGLITERAL, startLine, startCharacter, string.toString());
+            }else{
+                string.append(textManager.getCharacter());
+            }
+        }
+        throw new SyntaxErrorException("Unterminated string literal!", startLine, startCharacter);
+    }
+
+    private Token readNumber(){
+        int startLine = line;
+        int startCharacter = character;
+        boolean hasDecimal = false;
+
+        StringBuilder number = new StringBuilder();
+        while(!textManager.isAtEnd()){
+            char currentCharacter = textManager.peekCharacter();
+
+            if(Character.isDigit(currentCharacter)){
+                number.append(textManager.getCharacter());
+            }else if(currentCharacter == '.' && !hasDecimal && Character.isDigit(textManager.peekCharacter(1))){
+                //Easy handling for the decimal in a SharQL DECIMALNUMBER, also understanding decimals after a decimal
+                number.append(textManager.getCharacter());
+                hasDecimal = true;
+            }else{break;}
+        }
+        String numberString = number.toString();
+        return new Token(Token.TokenTypes.NUMBER, startLine, startCharacter, numberString);
+    }
+
+    private Token readPunctuation() throws SyntaxErrorException{
+        int startLine = line;
+        int startCharacter = character;
+
+        char currentCharacter = textManager.peekCharacter();
+
+        switch(currentCharacter){
+            case '(':
+                textManager.getCharacter();
+                return new Token(Token.TokenTypes.OPENPAREN, startLine, startCharacter);
+            case ')':
+                textManager.getCharacter();
+                return new Token(Token.TokenTypes.CLOSEPAREN, startLine, startCharacter);
+            case ',':
+                textManager.getCharacter();
+                return new Token(Token.TokenTypes.COMMA, startLine, startCharacter);
+            case '=':
+                textManager.getCharacter();
+                return new Token(Token.TokenTypes.EQUAL, startLine, startCharacter);
+            case '[':
+                textManager.getCharacter();
+                return new Token(Token.TokenTypes.LEFTBRACE, startLine, startCharacter);
+            case ']':
+                textManager.getCharacter();
+                return new Token(Token.TokenTypes.RIGHTBRACE, startLine, startCharacter);
+            case '.':
+                textManager.getCharacter();
+                return new Token(Token.TokenTypes.DOT, startLine, startCharacter);
+
+            case '<':
+                textManager.getCharacter();
+                if(!textManager.isAtEnd() && textManager.peekCharacter(1) == '='){
+                    textManager.getCharacter();
+                    return new Token(Token.TokenTypes.LESSTHANEQUAL, startLine, startCharacter);
+                }else{
+                    return  new Token(Token.TokenTypes.LESSTHAN, startLine, startCharacter);
+                }
+
+            case '>':
+                textManager.getCharacter();
+                if(!textManager.isAtEnd() && textManager.peekCharacter(1) == '='){
+                    textManager.getCharacter();
+                    return new Token(Token.TokenTypes.GREATERTHANEQUAL, startLine, startCharacter);
+                }else{
+                    return  new Token(Token.TokenTypes.GREATERTHAN, startLine, startCharacter);
+                }
+
+            case '!':
+                textManager.getCharacter();
+                if(!textManager.isAtEnd() && textManager.peekCharacter(1) == '='){
+                    textManager.getCharacter();
+                    return new Token(Token.TokenTypes.NOTEQUAL, startLine, startCharacter);
+                }
+        }
+        throw new SyntaxErrorException("Invalid punctuation", startLine, startCharacter);
     }
 
     /**
@@ -137,14 +234,49 @@ public class Lexer {
      *
      * @return A list of tokens representing the input text.
      */
-    public List<Token> Lex(){
+    public List<Token> Lex() throws SyntaxErrorException{
 
         while(!textManager.isAtEnd()){
 
             char currentCharacter = textManager.peekCharacter();
 
+            if(character ==0 && currentCharacter != '\n'){
+                int spaces = 0;
+                while(!textManager.isAtEnd()){
+                    char whiteSpace = textManager.peekCharacter();
+                    if(whiteSpace == ' '){
+                        textManager.getCharacter();
+                        spaces++;
+                    }else if(whiteSpace == '\t'){
+                        textManager.getCharacter();
+                        spaces += 4;
+                    }else{
+                        break;
+                    }
+                }
+                if(spaces % 4 != 0){
+                    throw new SyntaxErrorException("Invalid indentation", line, character);
+                }
+                int newIndentLevel = spaces / 4;
+                while(newIndentLevel > indentLevel){
+                    tokens.add(new Token(Token.TokenTypes.INDENT, line, character));
+                    indentLevel++;
+                }
+
+                while(newIndentLevel < indentLevel){
+                    tokens.add(new Token(Token.TokenTypes.DEDENT, line, character));
+                    indentLevel--;
+                }
+                if(spaces > 0){
+                    continue;
+                }
+            }
+
             if(Character.isLetter(currentCharacter)){
                 tokens.add(readWord());
+
+            }else if(Character.isDigit(currentCharacter)){
+                tokens.add(readNumber());
 
             }else if(currentCharacter == ' '){
                 textManager.getCharacter();
@@ -152,11 +284,21 @@ public class Lexer {
             }else if(currentCharacter == '\n'){
                 int startLine = line;
                 int startCharacter = character;
-
                 textManager.getCharacter();
                 tokens.add(new Token(Token.TokenTypes.NEWLINE, startLine, startCharacter));
+
+            }else if(currentCharacter == '"'){
+                tokens.add(readString());
+
+            }else{
+                tokens.add(readPunctuation());
             }
         }
+        while (indentLevel > 0) {
+            tokens.add(new Token(Token.TokenTypes.DEDENT, line, character));
+            indentLevel--;
+        }
+        tokens.add(new Token(Token.TokenTypes.NEWLINE, line, character));
         return tokens;
     }
 }
