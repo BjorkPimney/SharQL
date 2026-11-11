@@ -3,16 +3,14 @@ package AST;
 import java.util.*;
 import AST.where; 
 import AST.return_; 
- public class from
-  {
+ public class from {
 	public from (String name) {
-		 this.name = name; 
-}
+		 this.name = name;
+    }
 
-	public from () {
-}
+	public from(){}
 
-	public String name; 
-	public Optional<where> where = Optional.empty(); 
-	public Optional<return_> return_ = Optional.empty(); 
+	public String name;
+	public Optional<where> where = Optional.empty();
+	public Optional<return_> return_ = Optional.empty();
 }
