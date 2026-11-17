@@ -40,4 +40,10 @@ public class InterpreterTest {
         Assertions.assertThrows(RuntimeException.class, () -> runCommand(code));
     }
 
+    @Test
+    public void insertionTest(){
+        var code = "create table student\n" + "    string fName\n" + "    string lName\n" + "\n" +
+                   "insert student\n" + "    \"Kyle\", \"Leahy\"\n";
+        Assertions.assertDoesNotThrow(() -> runCommand(code));
+    }
 }

@@ -123,7 +123,7 @@ public class Lexer {
             }else{break;}
         }
         String wordString = word.toString();
-        System.out.println("readWord produced: [" + wordString + "]");
+        //System.out.println("readWord produced: [" + wordString + "]");   <-- DEBUGGING
         if(keywords.containsKey(wordString)){
             return new Token(keywords.get(wordString), startLine, startCharacter);
         }else{
@@ -202,7 +202,7 @@ public class Lexer {
 
             case '<':
                 textManager.getCharacter();
-                if(!textManager.isAtEnd() && textManager.peekCharacter(1) == '='){
+                if(!textManager.isAtEnd() && textManager.peekCharacter() == '='){
                     textManager.getCharacter();
                     return new Token(Token.TokenTypes.LESSTHANEQUAL, startLine, startCharacter);
                 }else{
@@ -211,7 +211,7 @@ public class Lexer {
 
             case '>':
                 textManager.getCharacter();
-                if(!textManager.isAtEnd() && textManager.peekCharacter(1) == '='){
+                if(!textManager.isAtEnd() && textManager.peekCharacter() == '='){
                     textManager.getCharacter();
                     return new Token(Token.TokenTypes.GREATERTHANEQUAL, startLine, startCharacter);
                 }else{
@@ -220,7 +220,7 @@ public class Lexer {
 
             case '!':
                 textManager.getCharacter();
-                if(!textManager.isAtEnd() && textManager.peekCharacter(1) == '='){
+                if(!textManager.isAtEnd() && textManager.peekCharacter() == '='){
                     textManager.getCharacter();
                     return new Token(Token.TokenTypes.NOTEQUAL, startLine, startCharacter);
                 }

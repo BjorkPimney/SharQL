@@ -1,5 +1,6 @@
 package SharQL.Interpreter;
 import java.util.ArrayList;
+import java.util.Arrays;
 
 public class Table {
     public String name;
@@ -12,7 +13,16 @@ public class Table {
 
     @Override
     public String toString() {
-        return "Table: " + name + "\n" + schema;
+        StringBuilder sb = new StringBuilder();
+
+        sb.append("Table: " + name).append("\n");
+        sb.append("Schema: \n" + schema.toString());
+
+        for(InterpreterDataType[] row : rows){
+            sb.append(Arrays.toString(row)).append("\n");
+        }
+
+        return sb.toString();
     }
 
 }
