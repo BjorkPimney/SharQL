@@ -1,6 +1,5 @@
 package SharQL.Interpreter;
 import AST.*;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedList;
@@ -167,6 +166,16 @@ public class Interpreter {
         throw new RuntimeException("No row in " + table.name + " matches!");
     }
 
+    private ArrayList<InterpreterDataType[]> findAll(Table table, LinkedList<compare> comparisons){
+        ArrayList<InterpreterDataType[]> matches = new ArrayList<>();
+        for(InterpreterDataType[] row : table.rows){
+            if(checkRow(row, table.schema, comparisons)){
+                matches.add(row);
+            }
+        }
+        return matches;
+    }
+
     private InterpreterDataType toIDT(SchemaEntry entry, value v){
         switch(entry.type){
             case REFERENCE -> {
@@ -251,6 +260,71 @@ public class Interpreter {
         }
     }
 
+    private String displayValue(InterpreterDataType d){
+        if(d instanceof WholeNumberIDT){
+            return String.valueOf(((WholeNumberIDT) d).WholeNumber);
+        }
+        if(d instanceof DecimalNumberIDT){
+            return String.valueOf(((DecimalNumberIDT) d).DecimalNumber);
+        }
+        if(d instanceof StringIDT){
+            return ((StringIDT) d).StringID;
+        }
+        if(d instanceof TableReferenceIDT){
+            return "<ref>";
+        }
+        if(d instanceof TableReferencesIDT){
+            return "[" + ((TableReferencesIDT) d).tableReferences.size() + " refs]";
+        }
+        throw new RuntimeException("Cannot display " + d);
+    }
+
+    private InterpreterDataType resolveField(Table currentTable, InterpreterDataType[] row, String head, LinkedList<String> remainder){
+        int index = currentTable.schema.getIndex(head);
+        InterpreterDataType item = row[index];
+        if(remainder.isEmpty()){
+            return item;
+        }
+        if(!(item instanceof TableReferenceIDT)){
+            throw new RuntimeException(head + " is not a reference, can't use '.' on it!");
+        }
+        TableReferenceIDT ref = (TableReferenceIDT) item;
+        LinkedList<String> rest = new LinkedList<>(remainder);
+        String nextHead = rest.removeFirst();
+        return resolveField(ref.table, ref.row, nextHead, rest);
+    }
+
+    private void printRow(Table table, InterpreterDataType[] row, Optional<return_> ret){
+        StringBuilder sb = new StringBuilder();
+        if(ret.isEmpty()){
+            for(InterpreterDataType item : row){
+                sb.append(displayValue(item) + " | ");
+            }
+        }else{
+            for(returnName rn : ret.get().returnName){
+                InterpreterDataType value = resolveField(table, row, rn.name, rn.field);
+                sb.append(displayValue(value) + " | ");
+            }
+        }
+        System.out.println(sb.toString());
+    }
+
+    private void from(from f){
+        if(!tables.containsKey(f.name)){
+            throw new RuntimeException("The table name " + f.name + " is not present!");
+        }
+        Table table = tables.get(f.name);
+        ArrayList<InterpreterDataType[]> rows;
+        if(f.where.isPresent()){
+            rows = findAll(table, f.where.get().compare);
+        }else{
+            rows = table.rows;
+        }
+        for(InterpreterDataType[] row : rows){
+            printRow(table, row, f.return_);
+        }
+    }
+
     public void run(sharQL program){
         for(statement s : program.statement){
             if(s.create.isPresent()){
@@ -259,12 +333,11 @@ public class Interpreter {
                 insert(s.insert.get());
             }else if(s.delete.isPresent()){
                 delete(s.delete.get());
+            }else if(s.from.isPresent()){
+                from(s.from.get());
             }else{
                 throw new RuntimeException("Statement type not implemented yet!");
             }
-        }
-        for(Table t : tables.values()){
-            System.out.println(t);
         }
     }
 }
